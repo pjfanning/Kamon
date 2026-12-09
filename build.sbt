@@ -69,7 +69,7 @@ lazy val `kamon-pekko-http` = (project in file("instrumentation/kamon-pekko-http
       slf4jnop % "test",
       okHttp % "test",
       "org.apache.pekko" %% "pekko-http-testkit" % pekkoHttpVersion % "test",
-      "com.github.pjfanning" %% "pekko-http-json4s" % "4.0.0" % "test",
+      "com.github.pjfanning" %% "pekko-http-json4s" % "4.1.0" % "test",
       "io.github.json4s" %% "json4s-native" % "4.1.1" % "test"
     )
   )).dependsOn(`kamon-pekko`)
@@ -105,11 +105,11 @@ lazy val `kamon-pekko-connectors-kafka` = (project in file("instrumentation/kamo
     crossScalaVersions := Seq(`scala_2.13_version`, scala_3_version),
     libraryDependencies ++= Seq(
       kanelaAgent % "provided",
-      "org.apache.pekko" %% "pekko-connectors-kafka" % "2.0.0-M1" % "provided",
+      "org.apache.pekko" %% "pekko-connectors-kafka" % "2.0.0" % "provided",
       "org.apache.pekko" %% "pekko-stream" % pekkoVersion % "provided",
       scalatest % "test",
       logbackClassic % "test",
-      "org.apache.pekko" %% "pekko-connectors-kafka-testkit" % "2.0.0-M1" % "test" intransitive (),
+      "org.apache.pekko" %% "pekko-connectors-kafka-testkit" % "2.0.0" % "test" intransitive (),
       "org.apache.pekko" %% "pekko-testkit" % pekkoVersion % "test"
     )
   ).dependsOn(`kamon-pekko`)
