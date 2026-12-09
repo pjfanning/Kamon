@@ -263,6 +263,32 @@ class RouterMetricsSpec extends TestKit(ActorSystem("RouterMetricsSpec")) with S
       }
     }
 
+    "not count messages sent to a routee that has already stopped as pending" in new RouterMetricsFixtures {
+      val router = createTestPoolRouter("cleanup-pending-messages-of-stopped-routee", true)
+      val pendingMessages = RouterPendingMessages
+        .withTags(routerTags("RouterMetricsSpec/user/cleanup-pending-messages-of-stopped-routee"))
+
+      val routeesListener = TestProbe()
+      router.tell(GetRoutees, routeesListener.ref)
+      val routee = routeesListener.expectMsgType[Routees].routees.head.asInstanceOf[ActorRefRoutee].ref
+
+      routeesListener.watch(routee)
+      routee ! Die
+      routeesListener.expectTerminated(routee)
+
+      // Each pass samples the current value and resets the distribution, so this settles on the current value.
+      eventually {
+        pendingMessages.sample()
+        pendingMessages.distribution(resetState = true).max shouldBe 0L
+      }
+
+      // These go to dead letters and are never processed.
+      7 times { routee ! Discard }
+
+      pendingMessages.sample()
+      pendingMessages.distribution(resetState = true).max shouldBe 0L
+    }
+
     "clean up the associated recorder when the pool router is stopped" in new RouterMetricsFixtures {
       val trackedRouter = createTestPoolRouter("stop-in-pool-router")
       RouterProcessingTime.tagValues("path") should contain("RouterMetricsSpec/user/stop-in-pool-router")
