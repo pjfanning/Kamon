@@ -91,6 +91,30 @@ class ActorMetricsSpec extends TestKit(ActorSystem("ActorMetricsSpec")) with Sto
       mailboxSizeDistribution.max should be(11L +- 1L)
     }
 
+    // A top level actor is started asynchronously, so a message sent to it straight after it is created is usually
+    // queued in its UnstartedCell and sent again to the real cell once the actor starts.
+    "not leave messages sent before the actor has started in the mailbox-size" in {
+      val actors = (1 to 100).map { id =>
+        val actor = system.actorOf(Props[ActorMetricsTestActor](), s"measuring-mailbox-size-before-start-$id")
+        actor ! Discard
+        actor
+      }
+
+      actors.foreach(_ ! Ping)
+      receiveN(100).foreach(_ shouldBe Pong)
+
+      (1 to 100).foreach { id =>
+        val mailboxSize = ActorMailboxSize
+          .withTags(actorTags(s"ActorMetricsSpec/user/measuring-mailbox-size-before-start-$id"))
+
+        // Each pass samples the current size and resets the distribution, so this settles on the current size.
+        eventually {
+          mailboxSize.sample()
+          mailboxSize.distribution(resetState = true).max shouldBe 0L
+        }
+      }
+    }
+
     "record the time-in-mailbox" in new ActorMetricsFixtures {
       val trackedActor = createTestActor("measuring-time-in-mailbox", true)
       trackedActor ! TrackTimings(sleep = Some(100 millis))

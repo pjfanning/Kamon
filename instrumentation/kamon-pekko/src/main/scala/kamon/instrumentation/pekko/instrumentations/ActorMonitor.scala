@@ -351,7 +351,11 @@ object ActorMonitor {
       super.captureEnvelopeTimestamp()
 
     override def captureEnvelopeContext(): Context = {
-      actorMetrics.foreach { am => am.mailboxSize.increment() }
+      // A message queued in an UnstartedCell is sent again to the real cell once the actor starts and is counted
+      // there, so counting it here as well would leave it in the mailbox size for good.
+      if (shouldTrackPendingMessages)
+        actorMetrics.foreach { am => am.mailboxSize.increment() }
+
       super.captureEnvelopeContext()
     }
 
@@ -405,7 +409,11 @@ object ActorMonitor {
     private val processedMessagesCounter = PekkoMetrics.forSystem(cellInfo.systemName).processedMessagesByTracked
 
     override def captureEnvelopeContext(): Context = {
-      routerMetrics.pendingMessages.increment()
+      // A message sent to a routee that has already stopped goes to dead letters and is never processed, so it
+      // would never be taken out of the pending messages again.
+      if (shouldTrackPendingMessages)
+        routerMetrics.pendingMessages.increment()
+
       super.captureEnvelopeContext()
     }
 
@@ -472,8 +480,16 @@ object ActorMonitor {
     override def captureEnvelopeTimestamp(): Long =
       clock.nanos()
 
+    /**
+      * Whether a message being sent now should be counted as pending. It should not when the cell is a temporary
+      * UnstartedCell, because the message is counted when it is sent on to the real cell, nor when the actor is
+      * already terminating, because the message will never be processed.
+      */
+    protected def shouldTrackPendingMessages: Boolean =
+      _isAlive && !cellInfo.isTemporary
+
     override def captureEnvelopeContext(): Context = {
-      if (_isAlive && !cellInfo.isTemporary) {
+      if (shouldTrackPendingMessages) {
         groupMetrics.foreach { gm =>
           gm.pendingMessages.increment()
         }
